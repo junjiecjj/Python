@@ -42,9 +42,9 @@ target_pos = np.array([20.0, 30.0])
 target_speed = np.array([200.0, -200.0])
 alpha = np.array([1.0 + 0.0j, 0.8 * np.exp(0.3j)])
 SNR_dB = np.arange(-10, 31, 5)        # 平均发送符号能量为1，SNR=1/sigma_W2
-Ns = 16                             # MUSIC子阵的子载波数
-Ms = 8                              # MUSIC子阵的OFDM符号数
-GRID_FACTOR_TAU = 8                  # MUSIC搜索和ML初值网格的加密倍数
+Ns = 16                               # MUSIC子阵的子载波数
+Ms = 8                                # MUSIC子阵的OFDM符号数
+GRID_FACTOR_TAU = 8                   # MUSIC搜索和ML初值网格的加密倍数
 GRID_FACTOR_NU = 8
 MUSIC_STARTS = 4
 MUSIC_MAXITER = 100

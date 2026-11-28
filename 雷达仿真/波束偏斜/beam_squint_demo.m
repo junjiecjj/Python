@@ -1,7 +1,7 @@
-%% beam_squint_demo.m
-% 远场均匀线阵的 beam squint：固定相移与理想真时延补偿对比。
-% 本程序是原理演示，不是对某篇论文图片的逐点复现。
-% 不需要通信工具箱；理想 TTD 也可由逐频率全数字权重实现。
+%% beam_squint_complete.m
+% 图1–4：固定相移与理想真时延的阵列方向图和增益。
+% 图5–6：用宽带脉冲验证射频真时延与等效基带真时延。
+% 式号对应《波束偏斜与理想真时延补偿》。不需要通信工具箱。
 clear;
 clc;
 close all;
@@ -119,7 +119,7 @@ for iArray = 1:numel(arraySizes)
     currentWeight = exp(-1j * 2 * pi * fc * currentPosition * sind(theta0Deg) / c) / currentN;
     for iFreq = 1:numel(freqScan)
         aTarget = exp(-1j * 2 * pi * freqScan(iFreq) * currentPosition * sind(theta0Deg) / c);
-        targetGain(iArray, iFreq) = abs(currentWeight' * aTarget).^2;
+        targetGain(iArray, iFreq) = abs(currentWeight' * aTarget)^2;
     end
 end
 
@@ -152,6 +152,134 @@ for k = 1:numel(selectedIndex)
     fprintf('f = %.1f GHz, peak angle = %.4f deg, target gain = %.4f dB\n', f / 1e9, thetaTheoryDeg(iFreq), 10 * log10(max(targetPower, eps)));
 end
 
+%% 8. 宽带脉冲和时间采样，共用第1节的阵列参数
+thetaTestDeg = [theta0Deg, 47];
+m = (0:N-1).';
+tauRef = 3.137e-9;                   % 参考阵元的物理传播时延
+gamma = 0.8 * exp(1j * 0.37);        % 公共复传播系数
+sigma = 0.10e-9;                     % 高斯包络的时间尺度
+Ts = 5e-12;                          % 200 GHz 采样率，用于观察通带信号
+Nt = 4096;
+t = (0:Nt-1) * Ts;
+sTx = @(tEval) exp(-0.5 * (tEval / sigma).^2);
+xRF = @(tEval) sTx(tEval) .* exp(1j * 2 * pi * fc * tEval);    % 式(2)
+lo = exp(-1j * 2 * pi * fc * t);
+
+deltaTau0 = m * d / c * sind(theta0Deg);      % 式(10)
+Tref = max(deltaTau0);
+Tm = Tref - deltaTau0;                       % 式(25)
+hPS = exp(1j * 2 * pi * fc * deltaTau0);      % 式(11)
+hTTD = exp(-1j * 2 * pi * fc * Tm);          % 式(32)
+
+%% 9. 两条链路：在射频施加时延，或在基带复现同一时延
+yRF = complex(zeros(numel(thetaTestDeg), Nt));
+yBB = yRF;
+yPS = yRF;
+yDelayOnly = yRF;
+arrayError = zeros(size(thetaTestDeg));
+outputError = zeros(size(thetaTestDeg));
+
+for k = 1:numel(thetaTestDeg)
+    theta = thetaTestDeg(k);
+    tau = tauRef + m * d / c * sind(theta);   % 式(3)、(4)
+
+    % 射频链路：传播 → 各通道射频延迟 → 求平均 → 下变频。
+    rRF = @(tEval) gamma * xRF(tEval - tau);  % 式(5)
+    rFromRF = rRF(t) .* lo;                  % 式(7)：未做波束形成
+    zRF = rRF(t - Tm);                       % 式(26)
+    yRF(k, :) = mean(zRF, 1) .* lo;           % 先合并再下变频；设计方向见式(28)
+
+    % 基带链路：直接生成阵元基带信号 → 各通道延迟及相位补偿 → 求平均。
+    rBB = @(tEval) gamma * sTx(tEval - tau) .* exp(-1j * 2 * pi * fc * tau); % 式(30)
+    r = rBB(t);
+    rDelayed = rBB(t - Tm);                  % 直接在偏移时刻求值，实现理想分数时延
+    yBB(k, :) = mean(hTTD .* rDelayed, 1);    % 式(32)
+    yPS(k, :) = mean(hPS .* r, 1);            % 式(31)
+    yDelayOnly(k, :) = mean(rDelayed, 1);     % 对照：故意省略式(32)的相位因子
+
+    arrayError(k) = norm(rFromRF - r, 'fro') / norm(r, 'fro');
+    outputError(k) = norm(yRF(k, :) - yBB(k, :)) / norm(yRF(k, :));
+end
+
+% 式(34)：用发射包络独立构造设计方向上的理论参考。
+alpha = gamma * exp(-1j * 2 * pi * fc * tauRef);
+yRef = alpha * sTx(t - tauRef - Tref) * exp(-1j * 2 * pi * fc * Tref);
+referenceError = norm(yBB(1, :) - yRef) / norm(yRef);
+referencePeak = max(abs(yRef));
+delayOnlyPeakDB = 20 * log10(max(abs(yDelayOnly(1, :))) / referencePeak);
+
+%% 10. 对合并后的波形作 FFT，仅用于检验式(37)–(40)
+xi = (-Nt/2:Nt/2-1) / (Nt * Ts);
+inBand = abs(xi) <= B / 2;
+f = fc + xi(inBand);
+refSpectrum = fftshift(fft(alpha * sTx(t - tauRef)));         % 式(38)中的 alpha*S
+YBB = fftshift(fft(yBB, [], 2), 2);
+YPS = fftshift(fft(yPS, [], 2), 2);
+HBB = YBB(:, inBand) ./ refSpectrum(inBand);
+HPS = YPS(:, inBand) ./ refSpectrum(inBand);
+ATTDEst = HBB .* exp(1j * 2 * pi * f * Tref);                 % 式(38)：去共同延时，仅用于提取阵列因子
+AttdTheory = complex(zeros(size(ATTDEst)));
+ApsTheory = complex(zeros(size(HPS)));
+
+for k = 1:numel(thetaTestDeg)
+    theta = thetaTestDeg(k);
+    epsilon = (m * d / c) * (sind(theta) - sind(theta0Deg));   % 式(35)
+    AttdTheory(k, :) = mean(exp(-1j * 2 * pi * epsilon * f), 1); % 式(39)
+    phasePS = (m * d / c) * (f * sind(theta) - fc * sind(theta0Deg));
+    ApsTheory(k, :) = mean(exp(-1j * 2 * pi * phasePS), 1);    % 式(18)
+end
+
+spectrumErrorTTD = max(max(abs(ATTDEst - AttdTheory)));
+spectrumErrorPS = max(max(abs(HPS - ApsTheory)));
+unitGainError = max(abs(abs(ATTDEst(1, :)) - 1));             % 式(40)
+envelopeError = max(abs(abs(yBB(1, :)) - abs(yRef))) / referencePeak;
+
+fprintf('Angle (deg)   Element RF/BB error   Output RF/BB error\n');
+for k = 1:numel(thetaTestDeg)
+    fprintf('%10.1f   %19.3e   %18.3e\n', thetaTestDeg(k), arrayError(k), outputError(k));
+end
+fprintf('On-angle complex waveform error vs. Eq. (34): %.3e\n', referenceError);
+fprintf('On-angle envelope error vs. Eq. (34):       %.3e\n', envelopeError);
+fprintf('Complex TTD array-factor error vs. Eq. (39): %.3e\n', spectrumErrorTTD);
+fprintf('Complex fixed-phase factor error vs. Eq. (18): %.3e\n', spectrumErrorPS);
+fprintf('On-angle TTD unit-gain error vs. Eq. (40): %.3e\n', unitGainError);
+fprintf('Delay-only envelope peak relative to TTD: %.2f dB\n', delayOnlyPeakDB);
+assert(max([arrayError, outputError, referenceError, spectrumErrorTTD, spectrumErrorPS, unitGainError]) < 1e-10, ...
+    'RF/baseband or theoretical/numerical mismatch exceeds tolerance.');
+
+%% 11. 图5：设计方向上的包络，共用同一个归一化基准
+figure(5);
+plot(t * 1e9, abs(yPS(1, :)) / referencePeak, '-', 'Color', colors{1}, 'LineWidth', linewidth);
+hold on;
+plot(t * 1e9, abs(yBB(1, :)) / referencePeak, '-', 'Color', colors{2}, 'LineWidth', linewidth);
+plot(t * 1e9, abs(yDelayOnly(1, :)) / referencePeak, '-.', 'Color', colors{3}, 'LineWidth', linewidth);
+plot(t * 1e9, abs(yRef) / referencePeak, 'k--', 'LineWidth', 1.2);
+xlim([tauRef - 4*sigma, tauRef + Tref + 4*sigma] * 1e9);
+ylim([0, 1.06]);
+xlabel('Time (ns)', 'Interpreter', 'latex');
+ylabel('Normalized envelope magnitude', 'Interpreter', 'latex');
+lgd = legend({'Fixed phase', 'Baseband TTD', 'Delay only', 'Reference, Eq. (34)'}, ...
+    'Interpreter', 'latex', 'Location', 'northwest');
+formatAndSave(gcf, gca, lgd, width, height, 'beam_squint_fig5');
+
+%% 12. 图6：由时域脉冲输出提取的归一化阵列增益
+figure(6);
+plot(f / 1e9, 20 * log10(max(abs(HPS(1, :)), 1e-3)), '-', 'Color', colors{1}, 'LineWidth', linewidth);
+hold on;
+plot(f / 1e9, 20 * log10(max(abs(ATTDEst(1, :)), 1e-3)), '-', 'Color', colors{2}, 'LineWidth', linewidth);
+plot(f / 1e9, 20 * log10(max(abs(ATTDEst(2, :)), 1e-3)), '-.', 'Color', colors{3}, 'LineWidth', linewidth);
+xlim((fc + [-B/2, B/2]) / 1e9);
+ylim([-40, 1]);
+xticks((fc + linspace(-B/2, B/2, 7)) / 1e9);
+yticks(-40:10:0);
+xlabel('RF frequency (GHz)', 'Interpreter', 'latex');
+ylabel('Normalized array gain (dB)', 'Interpreter', 'latex');
+labels = {sprintf('Fixed phase, $%g^\\circ$', thetaTestDeg(1)), ...
+    sprintf('Baseband TTD, $%g^\\circ$', thetaTestDeg(1)), ...
+    sprintf('Baseband TTD, $%g^\\circ$', thetaTestDeg(2))};
+lgd = legend(labels, 'Interpreter', 'latex', 'Location', 'southwest');
+formatAndSave(gcf, gca, lgd, width, height, 'beam_squint_fig6');
+
 %% 绘图辅助函数
 function formatFigure(ax, width, height, hasColorbar)
     fig = ancestor(ax, 'figure');
@@ -172,4 +300,17 @@ end
 function saveFigure(fig, filename)
     print(fig, filename, '-dpng', '-r600');
     print(fig, filename, '-dpdf', '-painters');
+end
+
+function formatAndSave(fig, ax, lgd, width, height, filename)
+    set(fig, 'Units', 'inches', 'Position', [1, 1, width, height], 'Color', 'white', 'Renderer', 'painters');
+    set(fig, 'PaperUnits', 'inches', 'PaperPosition', [0, 0, width, height], 'PaperSize', [width, height]);
+    set(ax, 'FontName', 'Times New Roman', 'FontSize', 16, 'LineWidth', 1, 'Layer', 'bottom');
+    set(ax.XLabel, 'FontSize', 16);
+    set(ax.YLabel, 'FontSize', 16);
+    set(lgd, 'FontName', 'Times New Roman', 'FontSize', 13, 'FontWeight', 'normal', 'LineWidth', 1);
+    grid(ax, 'on');
+    set(ax, 'GridLineStyle', '--', 'GridAlpha', 0.2, 'Units', 'normalized', 'Position', [0.11, 0.12, 0.87, 0.86]);
+    drawnow;
+    saveFigure(fig, filename);
 end
