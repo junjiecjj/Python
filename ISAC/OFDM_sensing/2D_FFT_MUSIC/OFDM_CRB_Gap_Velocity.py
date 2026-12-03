@@ -29,7 +29,7 @@ plt.rcParams.update({
 })
 
 #%%>>>>>>>>>>>>>>>>>>>>>>>>  OFDM参数、扫描配置和固定目标
-delta_f, fc, c = 960e3, 30e9, 3e8
+delta_f, fc, c = 60e3, 30e9, 3e8
 QAM_mod, Iter, batch_size = 16, 1000, 32
 frame_sizes = [(32, 32), (64, 32), (64, 64), (128, 64), (128, 128)]
 fixed_Q_values = (1, 4, 8)

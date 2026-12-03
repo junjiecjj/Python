@@ -274,14 +274,14 @@ N = 256
 M = 128
 Ncp = N // 4
 fc = 30e9
-delta_f = 960e3
+delta_f = 60e3
 QAM_mod = 16
 MOD_TYPE = 'qam'
 ComSNRdB = 20.0
 RadarSNRdB = 10.0
 # 三个数组逐项对应同一目标；单目标示例：[30.0]、[200.0]、[1.0+0j]。
-target_pos = np.array([20.0, 30.0])
-target_speed = np.array([200.0, -200.0])
+target_pos = np.array([200.0, 300.0])
+target_speed = np.array([100.0, -50.0])
 target_amplitudes = np.array([1.0 + 0j, 0.8 * np.exp(0.3j)])
 NPer = 16 * N
 MPer = 128 * M

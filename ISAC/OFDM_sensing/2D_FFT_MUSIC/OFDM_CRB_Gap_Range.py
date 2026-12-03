@@ -173,7 +173,7 @@ for spine in ax.spines.values():
 
 output_dir = Path("fig_OFDM_CRB_asymptotic")
 output_dir.mkdir(exist_ok=True)
-fig.savefig(output_dir / "OFDM_CRB_Gap_Range.pdf", bbox_inches="tight")
+# fig.savefig(output_dir / "OFDM_CRB_Gap_Range.pdf", bbox_inches="tight")
 plt.show()
 plt.close(fig)
 

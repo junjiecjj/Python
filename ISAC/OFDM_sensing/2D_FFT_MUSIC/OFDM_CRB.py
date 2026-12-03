@@ -11,8 +11,6 @@ Created on Tue Nov 10 18:00:58 2026
 # -*- coding: utf-8 -*-
 """按E9直接构造完整FIM并求逆，比较距离与速度CRB。"""
 import os
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
-os.environ["OMP_NUM_THREADS"] = "1"
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
@@ -45,7 +43,7 @@ Q = 12                              # 目标数
 
 QAM_mod = 16
 Iter = 10000                         # QAM随机数据帧数；PSK条件CRB与数据相位无关
-delta_f = 960e3                      # Hz
+delta_f = 60e3                      # Hz
 fc = 30e9                           # Hz
 c = 3e8                             # m/s
 dt = 1 / (N * delta_f)               # 快时间采样间隔，s
@@ -55,8 +53,13 @@ SNR_dB = np.arange(-10, 21, 2)         # 归一化平均符号能量1 / sigma_W^
 
 #%%>>>>>>>>>>>>>>>>>>>>>>>>  目标物理参数与cell/bin换算
 range_max = c * Tcp / 2
-target_pos = np.random.rand(Q) * range_max
-target_speed = np.random.uniform(-200.0, 200.0, size=Q)
+doppler_max = 1 / (2 * Tsym)           # Hz，单侧无模糊多普勒边界
+speed_max = c / (2 * fc) * doppler_max  # m/s，单侧无模糊径向速度边界
+while True:
+    target_pos = np.random.rand(Q) * range_max
+    target_speed = np.random.uniform(-speed_max, speed_max, size=Q)
+    if (np.unique(target_pos).size == Q and np.unique(target_speed).size == Q and np.all(target_speed < speed_max)):
+        break
 alpha = np.ones(Q, dtype=complex)                     # 已吸收载波时延相位
 # 幅度在[0.5, 1.5)内均匀生成，相位在[0, 2π)内均匀生成，保证|alpha|>0。
 # alpha = np.random.uniform(2, 11.5, Q) * np.exp(1j * np.random.uniform(0, 2 * np.pi, Q))
@@ -66,9 +69,9 @@ alpha = np.ones(Q, dtype=complex)                     # 已吸收载波时延相
 tau = 2 * target_pos / c                              # s
 fd = 2 * fc * target_speed / c                        # Hz
 
-range_cell = c / (2 * N * delta_f)                    # m/bin
-doppler_cell = 1 / (M * Tsym)                         # Hz/bin
-velocity_cell = c / (2 * fc * M * Tsym)                # (m/s)/bin
+range_cell = c / (2 * N * delta_f)        # 距离坐标每增加一个 bin 对应的距离增量，m/bin
+doppler_cell = 1 / (M * Tsym)             # 多普勒坐标每增加一个 bin 对应的频移增量，Hz/bin
+velocity_cell = c / (2 * fc * M * Tsym)   # 多普勒坐标每增加一个 bin 对应的径向速度增量，(m/s)/bin
 tau_bin = tau / dt                                   # 等于target_pos / range_cell
 nu_bin = fd * M * Tsym                               # 等于target_speed / velocity_cell
 
@@ -151,7 +154,7 @@ delay_curves["Jensen lower bound"] = jensen_range * 10**(-SNR_dB / 10)
 doppler_curves["Jensen lower bound"] = jensen_velocity * 10**(-SNR_dB / 10)
 
 #%%>>>>>>>>>>>>>>>>>>>>>>>>  画图并保存PDF
-output_dir = os.path.join(os.getcwd(), "fig_OFDM_CRB1")
+output_dir = os.path.join(os.getcwd(), "fig_OFDM_CRB30kHz")
 os.makedirs(output_dir, exist_ok=True)
 
 colors = ["#F65314", "#00A1F1", "black"]
