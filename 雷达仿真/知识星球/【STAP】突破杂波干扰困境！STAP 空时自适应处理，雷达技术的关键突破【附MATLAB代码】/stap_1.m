@@ -3,10 +3,8 @@
 % 描述：               原注释写为“单目标和双目标情况”，但当前代码实际包含：
 %                      1 个目标、1 个干扰机、地杂波和白噪声
 % 参考文献：
-% [1] James Ward, "Space-Time Adaptive Processing for Airborne
-%     Radar". MIT Lincoln Lab tech report 1015, 1994.
-% [2] J. R. Guerci, "Space-Time Adaptive Processing for Radar".
-%     Artech House, 2003.
+% [1] James Ward, "Space-Time Adaptive Processing for Airborne Radar". MIT Lincoln Lab tech report 1015, 1994.
+% [2] J. R. Guerci, "Space-Time Adaptive Processing for Radar". Artech House, 2003.
 % 版本：
 % $Revision:	     $1.0
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

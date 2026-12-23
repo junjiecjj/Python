@@ -178,37 +178,6 @@ ax_bounds.set_xticks(np.unique(bound_x), [f"{x:g}" for x in np.unique(bound_x)])
 ax_bounds.set(xlabel=fr"$NM/Q$ (fixed $Q={bound_q}$)", ylabel="Relative CRB gap (%)")
 ax_bounds.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, columnspacing=1.1, fontsize=11, labelspacing=0.3, frameon=False)
 
-#%%>>>>>>>>>>>>>>>>>>>>>>>>  Fig. 4(d) 固定 N、M 时，理论界与仿真 gap 的倍数
-tightness_cases = sorted(target_sweep_cases, key=lambda case: case[2])
-tightness_gaps = np.array([results[case][1] for case in tightness_cases])
-tightness_lower, tightness_upper = np.array([bound_results[case] for case in tightness_cases]).T
-lower_ratio = tightness_lower[:, None] / tightness_gaps
-upper_ratio = tightness_upper[:, None] / tightness_gaps
-target_rows = np.arange(len(tightness_cases))
-
-fig_tightness, ax_tightness = plt.subplots(figsize=(6, 4.3), constrained_layout=True)
-fig_tightness.suptitle(fr"Fixed $(N,M)=({fixed_frame[0]},{fixed_frame[1]})$")
-ax_tightness.axvline(1, color="#303030", linestyle="--", linewidth=1.1, label="Simulation = 1")
-for a, (quantity, color, marker, linestyle) in enumerate(gap_plot_styles):
-    y = target_rows + (-0.14 if a == 0 else 0.14)
-    ax_tightness.hlines(y, lower_ratio[:, a], upper_ratio[:, a], color=color, linestyle=linestyle, linewidth=1.2)
-    ax_tightness.scatter(lower_ratio[:, a], y, color=color, marker="|", s=58, linewidths=1.3)
-    ax_tightness.scatter(upper_ratio[:, a], y, color=color, marker="|", s=58, linewidths=1.3)
-    ax_tightness.scatter(np.ones_like(y), y, edgecolor=color, facecolor="white", marker=marker, s=30, linewidths=1.25, label=quantity, zorder=4)
-ax_tightness.set_xscale("log")
-ax_tightness.set_xlim(min(1.0, lower_ratio.min()) / 2, 2 * max(1.0, upper_ratio.max()))
-ax_tightness.set_ylim(len(tightness_cases) - 0.55, -0.55)
-ax_tightness.set_yticks(target_rows, [str(case[2]) for case in tightness_cases])
-ax_tightness.set(xlabel="Theoretical bound / simulated gap", ylabel=r"Target count $Q$")
-ax_tightness.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, fontsize=11, frameon=False)
-
-for fig, ax, filename in [(fig_bounds, ax_bounds, "Fig4c_CRB_Gap_Theory_Bounds.pdf"), (fig_tightness, ax_tightness, "Fig4d_CRB_Gap_Bound_Tightness.pdf"),]:
-    ax.set_axisbelow(True)
-    ax.grid(linestyle=(0, (5, 10)), linewidth=0.5, which="major")
-    ax.tick_params(direction="in", top=True, right=True, width=1, which="both")
-    fig.savefig(Path(output_dir) / filename, bbox_inches="tight")
-plt.show()
-
 
 
 

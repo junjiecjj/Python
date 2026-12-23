@@ -227,12 +227,9 @@ for dimension, (stem, ylabel) in enumerate(figures):
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
     for i, MOD_TYPE in enumerate(modulation_types):
         name = f"{QAM_mod}-{MOD_TYPE.upper()}"
-        ax.semilogy(SNR_dB, fft_rmse[i, :, dimension], fft_styles[i],
-                    color=colors[i], markerfacecolor="none", label=name + ", FFT")
-        ax.semilogy(SNR_dB, ml_rmse[i, :, dimension], styles[i],
-                    linestyle="none", color=colors[i], markerfacecolor="none", label=name + ", ML")
-        ax.semilogy(SNR_dB, crb_root[i, :, dimension],
-                    linestyle="--" if i == 0 else ":", color=colors[i], label=name + ", CRB")
+        ax.semilogy(SNR_dB, fft_rmse[i, :, dimension], fft_styles[i], color=colors[i], markerfacecolor="none", label=name + ", FFT")
+        ax.semilogy(SNR_dB, ml_rmse[i, :, dimension], styles[i], linestyle="none", color=colors[i], markerfacecolor="none", label=name + ", ML")
+        ax.semilogy(SNR_dB, crb_root[i, :, dimension], linestyle="--" if i == 0 else ":", color=colors[i], label=name + ", CRB")
 
     ax.set_xlabel("SNR (dB)")
     ax.set_ylabel(ylabel)
